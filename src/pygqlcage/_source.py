@@ -35,6 +35,11 @@ def coerce_graphql_source(source: Any, max_bytes: int) -> Tuple[str, int]:
 
     bytes-like inputs are size-checked before any copy is made. Released
     memoryviews and Unicode failures are converted to typed pygqlcage errors.
+
+    For ``str`` input this is the single UTF-8 sizing pass: callers must not
+    pre-scan with ``scan_utf8_size`` on the success path. ``MAX_BYTES`` errors
+    publish the measured size as ``details["actual"]`` so audit error reports
+    can reuse it without a second scan.
     """
 
     if type(source) is str:

@@ -4,8 +4,10 @@ from __future__ import annotations
 import dataclasses
 import time
 import unittest
+from unittest import mock
 
 from pygqlcage import GqlCageError, GraphQLPolicy, audit_graphql, audit_graphql_request, get_preset
+from pygqlcage._source import scan_utf8_size
 from pygqlcage.errors import PYGQLCAGE_ERROR_CODES as ERROR
 from helpers import GqlCageTestCase, codes
 
@@ -74,6 +76,29 @@ class RegressionTests(GqlCageTestCase):
         report = audit_graphql('{ f(a: "é😀") }')
         self.assertTrue(report.safe)
         self.assertEqual(report.stats.bytes, len('{ f(a: "é😀") }'.encode('utf-8')))
+
+    def test_audit_string_path_scans_utf8_size_once(self):
+        # Multibyte (é) and astral (😀 / U+1F600) must keep correct UTF-8 byte stats
+        # while the audit path performs only one scan_utf8_size pass.
+        query = '{ f(a: "é😀\U0001F600") }'
+        expected_bytes = len(query.encode('utf-8'))
+        with mock.patch('pygqlcage._source.scan_utf8_size', wraps=scan_utf8_size) as scanned:
+            report = audit_graphql(query)
+        self.assertTrue(report.safe, [finding.to_dict() for finding in report.findings])
+        self.assertEqual(report.stats.bytes, expected_bytes)
+        self.assertEqual(scanned.call_count, 1)
+        self.assertEqual(scan_utf8_size(query), expected_bytes)
+
+    def test_max_bytes_reuses_coercion_actual_without_prescan(self):
+        query = '{ a }'
+        with mock.patch('pygqlcage._source.scan_utf8_size', wraps=scan_utf8_size) as scanned:
+            with mock.patch('pygqlcage.analyzer.scan_utf8_size', wraps=scan_utf8_size) as fallback:
+                report = audit_graphql(query, max_bytes=2)
+        self.assertFalse(report.safe)
+        self.assertIn(ERROR['MAX_BYTES'], codes(report))
+        self.assertEqual(report.stats.bytes, len(query.encode('utf-8')))
+        self.assertEqual(scanned.call_count, 1)
+        self.assertEqual(fallback.call_count, 0)
 
     def test_strict_preset_blocks_mutation(self):
         report = audit_graphql('mutation { update }', preset='strict')

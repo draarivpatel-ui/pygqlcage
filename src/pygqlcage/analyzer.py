@@ -975,6 +975,20 @@ def _input_size(source: object) -> int:
     return 0
 
 
+def _byte_count_for_error(error: GqlCageError, source: object) -> int:
+    """Reuse a size already computed during coercion when present.
+
+    Valid string documents are scanned once inside ``coerce_graphql_source``.
+    This helper only falls back to ``_input_size`` for error reports that did
+    not already publish an ``actual`` byte count.
+    """
+
+    actual = error.details.get("actual")
+    if isinstance(actual, int):
+        return actual
+    return _input_size(source)
+
+
 def _finding_from_error(error: GqlCageError) -> GraphQLFinding:
     details = dict(error.details)
     position = details.pop("position", None)
@@ -1000,11 +1014,10 @@ def audit_graphql(query: object, *, policy: Optional[object] = None, preset: Opt
     """Inspect a GraphQL executable document without mutating it."""
 
     resolved = normalize_policy(policy, preset=preset, **options)
-    byte_count = _input_size(query)
     try:
         document = parse_graphql_document(query, resolved)
     except GqlCageError as error:
-        return _report_for_error(error, byte_count)
+        return _report_for_error(error, _byte_count_for_error(error, query))
     return _analyze_document(document, resolved)
 
 
