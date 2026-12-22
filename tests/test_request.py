@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import json
 import unittest
+from unittest import mock
 
 from pygqlcage import GqlCageError, audit_graphql_request, guard_graphql_request
 from pygqlcage.errors import PYGQLCAGE_ERROR_CODES as ERROR
+from pygqlcage.parser import parse_graphql_document
 
 
 def item_codes(report):
@@ -260,6 +262,66 @@ class GuardHelperTests(unittest.TestCase):
     def test_guard_preset_strict(self):
         report = guard_graphql_request('{"query":"{ a }"}', preset='strict')
         self.assertTrue(report.safe)
+
+
+class MultiOperationRequestTests(unittest.TestCase):
+    def test_multi_operation_requires_operation_name(self):
+        payload = {'query': 'query A { a } query B { b }'}
+        report = audit_graphql_request(payload, max_operations=20)
+        self.assertFalse(report.safe)
+        self.assertIn(ERROR['OPERATION_NAME_REQUIRED'], all_codes(report))
+
+    def test_multi_operation_with_matching_name_is_safe(self):
+        payload = {'query': 'query A { a } query B { b }', 'operationName': 'B'}
+        report = audit_graphql_request(payload, max_operations=20, max_cost=100000)
+        self.assertTrue(report.safe, report.to_dict())
+
+    def test_multi_operation_with_unknown_name_is_rejected(self):
+        payload = {'query': 'query A { a } query B { b }', 'operationName': 'C'}
+        report = audit_graphql_request(payload, max_operations=20)
+        self.assertFalse(report.safe)
+        self.assertIn(ERROR['UNKNOWN_OPERATION'], all_codes(report))
+
+    def test_single_operation_unknown_name_is_rejected(self):
+        payload = {'query': 'query A { a }', 'operationName': 'Missing'}
+        report = audit_graphql_request(payload, max_operations=20)
+        self.assertFalse(report.safe)
+        self.assertIn(ERROR['UNKNOWN_OPERATION'], all_codes(report))
+
+    def test_batch_multi_operation_items_share_parse_once_behavior(self):
+        payload = [
+            {'query': 'query A { a } query B { b }', 'operationName': 'A'},
+            {'query': 'query A { a } query B { b }'},
+        ]
+        report = audit_graphql_request(payload, max_batch_size=2, max_operations=20, max_cost=100000)
+        self.assertFalse(report.safe)
+        self.assertTrue(report.item_reports[0].safe, report.item_reports[0].to_dict())
+        self.assertIn(ERROR['OPERATION_NAME_REQUIRED'], item_codes(report))
+
+
+class ParseOnceRequestTests(unittest.TestCase):
+    def test_valid_request_parses_query_once(self):
+        payload = {'query': 'query A { a } query B { b }', 'operationName': 'A'}
+        with mock.patch('pygqlcage.request.parse_graphql_document', wraps=parse_graphql_document) as parse_mock:
+            report = audit_graphql_request(payload, max_operations=20, max_cost=100000)
+        self.assertTrue(report.safe, report.to_dict())
+        self.assertEqual(parse_mock.call_count, 1)
+
+    def test_operation_name_required_still_parses_once(self):
+        payload = {'query': 'query A { a } query B { b }'}
+        with mock.patch('pygqlcage.request.parse_graphql_document', wraps=parse_graphql_document) as parse_mock:
+            report = audit_graphql_request(payload, max_operations=20)
+        self.assertFalse(report.safe)
+        self.assertIn(ERROR['OPERATION_NAME_REQUIRED'], all_codes(report))
+        self.assertEqual(parse_mock.call_count, 1)
+
+    def test_parse_error_does_not_reparse_for_operation_names(self):
+        payload = {'query': 'query {', 'operationName': 'Missing'}
+        with mock.patch('pygqlcage.request.parse_graphql_document', wraps=parse_graphql_document) as parse_mock:
+            report = audit_graphql_request(payload, max_operations=20)
+        self.assertFalse(report.safe)
+        self.assertEqual(parse_mock.call_count, 1)
+        self.assertIn(ERROR['UNKNOWN_OPERATION'], all_codes(report))
 
 
 if __name__ == '__main__':

@@ -8,10 +8,23 @@ from collections.abc import Mapping as RuntimeMapping
 from typing import Any, Dict, List, Optional, Tuple
 
 from ._source import scan_utf8_size
-from .analyzer import _finding_from_error, _is_dangerous_name, audit_graphql
+from .analyzer import (
+    _analyze_document,
+    _finding_from_error,
+    _input_size,
+    _is_dangerous_name,
+    _report_for_error,
+)
 from .errors import PYGQLCAGE_ERROR_CODES as ERROR
 from .errors import GqlCageError
-from .model import GraphQLAuditReport, GraphQLFinding, GraphQLRequestAuditReport, GraphQLStats
+from .model import (
+    Document,
+    GraphQLAuditReport,
+    GraphQLFinding,
+    GraphQLRequestAuditReport,
+    GraphQLStats,
+    OperationDefinition,
+)
 from .parser import parse_graphql_document
 from .policy import GraphQLPolicy, normalize_policy
 
@@ -203,18 +216,23 @@ def _object_without_duplicate_keys(pairs: Any) -> Dict[str, Any]:
     return output
 
 
-def _operation_names(query: str, policy: GraphQLPolicy) -> Tuple[Optional[str], ...]:
-    try:
-        document = parse_graphql_document(query, policy)
-    except GqlCageError:
-        return ()
+def _operation_names(document: Document) -> Tuple[Optional[str], ...]:
     names = []
-    from .model import OperationDefinition
-
     for definition in document.definitions:
         if isinstance(definition, OperationDefinition):
             names.append(definition.name)
     return tuple(names)
+
+
+def _audit_query_once(query: str, policy: GraphQLPolicy) -> Tuple[GraphQLAuditReport, Tuple[Optional[str], ...]]:
+    """Parse a query once, then derive both the audit report and operation names."""
+
+    byte_count = _input_size(query)
+    try:
+        document = parse_graphql_document(query, policy)
+    except GqlCageError as error:
+        return _report_for_error(error, byte_count), ()
+    return _analyze_document(document, policy), _operation_names(document)
 
 
 def _invalid_item_report(code: str, message: str, details: Optional[Dict[str, Any]] = None) -> GraphQLAuditReport:
@@ -364,8 +382,7 @@ def audit_graphql_request(request: Any, *, policy: Optional[object] = None, pres
             item_reports.append(GraphQLAuditReport(False, (_finding_from_error(error),), GraphQLStats(findings=1)))
             continue
 
-        item_report = audit_graphql(query, policy=resolved)
-        operation_names = _operation_names(query, resolved)
+        item_report, operation_names = _audit_query_once(query, resolved)
         extra_findings = []
         if len(operation_names) > 1 and operation_name is None:
             extra_findings.append(
