@@ -303,24 +303,27 @@ class ParseOnceRequestTests(unittest.TestCase):
     def test_valid_request_parses_query_once(self):
         payload = {'query': 'query A { a } query B { b }', 'operationName': 'A'}
         with mock.patch('pygqlcage.request.parse_graphql_document', wraps=parse_graphql_document) as parse_mock:
-            report = audit_graphql_request(payload, max_operations=20, max_cost=100000)
+            with mock.patch('pygqlcage.analyzer.parse_graphql_document', wraps=parse_graphql_document) as audit_parse:
+                report = audit_graphql_request(payload, max_operations=20, max_cost=100000)
         self.assertTrue(report.safe, report.to_dict())
-        self.assertEqual(parse_mock.call_count, 1)
+        self.assertEqual(parse_mock.call_count + audit_parse.call_count, 1)
 
     def test_operation_name_required_still_parses_once(self):
         payload = {'query': 'query A { a } query B { b }'}
         with mock.patch('pygqlcage.request.parse_graphql_document', wraps=parse_graphql_document) as parse_mock:
-            report = audit_graphql_request(payload, max_operations=20)
+            with mock.patch('pygqlcage.analyzer.parse_graphql_document', wraps=parse_graphql_document) as audit_parse:
+                report = audit_graphql_request(payload, max_operations=20)
         self.assertFalse(report.safe)
         self.assertIn(ERROR['OPERATION_NAME_REQUIRED'], all_codes(report))
-        self.assertEqual(parse_mock.call_count, 1)
+        self.assertEqual(parse_mock.call_count + audit_parse.call_count, 1)
 
     def test_parse_error_does_not_reparse_for_operation_names(self):
         payload = {'query': 'query {', 'operationName': 'Missing'}
         with mock.patch('pygqlcage.request.parse_graphql_document', wraps=parse_graphql_document) as parse_mock:
-            report = audit_graphql_request(payload, max_operations=20)
+            with mock.patch('pygqlcage.analyzer.parse_graphql_document', wraps=parse_graphql_document) as audit_parse:
+                report = audit_graphql_request(payload, max_operations=20)
         self.assertFalse(report.safe)
-        self.assertEqual(parse_mock.call_count, 1)
+        self.assertEqual(parse_mock.call_count + audit_parse.call_count, 1)
         self.assertIn(ERROR['UNKNOWN_OPERATION'], all_codes(report))
 
 

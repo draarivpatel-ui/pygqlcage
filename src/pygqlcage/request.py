@@ -10,8 +10,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from ._source import scan_utf8_size
 from .analyzer import (
     _analyze_document,
+    _byte_count_for_error,
     _finding_from_error,
-    _input_size,
     _is_dangerous_name,
     _report_for_error,
 )
@@ -227,11 +227,10 @@ def _operation_names(document: Document) -> Tuple[Optional[str], ...]:
 def _audit_query_once(query: str, policy: GraphQLPolicy) -> Tuple[GraphQLAuditReport, Tuple[Optional[str], ...]]:
     """Parse a query once, then derive both the audit report and operation names."""
 
-    byte_count = _input_size(query)
     try:
         document = parse_graphql_document(query, policy)
     except GqlCageError as error:
-        return _report_for_error(error, byte_count), ()
+        return _report_for_error(error, _byte_count_for_error(error, query)), ()
     return _analyze_document(document, policy), _operation_names(document)
 
 

@@ -83,10 +83,12 @@ class RegressionTests(GqlCageTestCase):
         query = '{ f(a: "é😀\U0001F600") }'
         expected_bytes = len(query.encode('utf-8'))
         with mock.patch('pygqlcage._source.scan_utf8_size', wraps=scan_utf8_size) as scanned:
-            report = audit_graphql(query)
+            with mock.patch('pygqlcage.analyzer.scan_utf8_size', wraps=scan_utf8_size) as prescan:
+                report = audit_graphql(query)
         self.assertTrue(report.safe, [finding.to_dict() for finding in report.findings])
         self.assertEqual(report.stats.bytes, expected_bytes)
         self.assertEqual(scanned.call_count, 1)
+        self.assertEqual(prescan.call_count, 0)
         self.assertEqual(scan_utf8_size(query), expected_bytes)
 
     def test_max_bytes_reuses_coercion_actual_without_prescan(self):
