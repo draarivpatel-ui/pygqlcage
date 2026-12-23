@@ -21,8 +21,10 @@ validator or resolver layer. It fails closed with stable machine-readable
 
 ## Install
 
+`pygqlcage` is not on PyPI yet. Install it from GitHub:
+
 ```bash
-python -m pip install pygqlcage
+python -m pip install git+https://github.com/draarivpatel-ui/pygqlcage.git
 ```
 
 For local development from a source checkout:
