@@ -358,5 +358,15 @@ class RedTeamRegressionTests(unittest.TestCase):
         self.assertLess(elapsed, 4.0)
 
 
+    def test_duplicate_fields_count_names_across_selection_sets_as_documented(self):
+        report = audit_graphql("{ a { id } b { id } c { id } }")
+        self.assertTrue(report.safe, [finding.to_dict() for finding in report.findings])
+        self.assertEqual(report.stats.duplicate_fields, 2)
+        fragment = audit_graphql("{ a { ...U } b { ...U } } fragment U on User { id name }")
+        self.assertEqual(fragment.stats.duplicate_fields, 2)
+        strict = audit_graphql("{ a { id } b { id } }", preset="strict")
+        self.assertIn(ERROR["MAX_DUPLICATE_FIELDS"], codes(strict))
+
+
 if __name__ == '__main__':
     unittest.main()
