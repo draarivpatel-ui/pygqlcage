@@ -102,6 +102,13 @@ Important default controls include:
 - `allow_introspection=False` and `allow_typename=True`
 - `allowed_operations=("query", "mutation")`
 
+`max_duplicate_fields` counts every repeat of a field name in the whole
+operation after fragment expansion, not only repeats inside one selection set.
+A query that selects `id` or `__typename` in many objects, or spreads one
+fragment in many places, adds a duplicate each time, and the `strict` preset
+(limit 0) allows each field name only once per operation. Raise the limit for
+clients that add `__typename` to every selection set.
+
 ## Security behavior
 
 The analyzer detects and bounds:
