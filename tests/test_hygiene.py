@@ -103,7 +103,7 @@ class RepositoryHygieneTests(unittest.TestCase):
 
 class PackagingHygieneTests(unittest.TestCase):
     def test_pyproject_version(self):
-        self.assertIn('version = "1.0.1"', read_text(ROOT / 'pyproject.toml'))
+        self.assertIn('version = "1.0.2"', read_text(ROOT / 'pyproject.toml'))
 
     def test_pyproject_requires_python(self):
         self.assertIn('requires-python = ">=3.9"', read_text(ROOT / 'pyproject.toml'))
@@ -187,9 +187,9 @@ class SourceHygieneTests(unittest.TestCase):
 
     def test_public_version_consistent(self):
         text = read_text(ROOT / 'src' / 'pygqlcage' / '__init__.py')
-        self.assertIn('__version__ = "1.0.1"', text)
+        self.assertIn('__version__ = "1.0.2"', text)
         cli = read_text(ROOT / 'src' / 'pygqlcage' / 'cli.py')
-        self.assertIn('pygqlcage 1.0.1', cli)
+        self.assertIn('pygqlcage 1.0.2', cli)
 
     def test_error_codes_use_project_prefix(self):
         text = read_text(ROOT / 'src' / 'pygqlcage' / 'errors.py')
