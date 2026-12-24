@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import dataclasses
 import functools
+import threading
 import weakref
-from typing import Any, Dict, List, Type, TypeVar
+from typing import Any, Dict, Type, TypeVar
 
 _T = TypeVar("_T")
 
@@ -24,7 +25,15 @@ def harden_frozen_dataclass(cls: Type[_T]) -> Type[_T]:
     original_init = cls.__init__
     field_names = tuple(field.name for field in dataclasses.fields(cls))
     values_by_id: Dict[int, Dict[str, Any]] = {}
-    initializing_ids: List[int] = []
+    # Construction state belongs to one thread. A shared list would let another
+    # thread's constructor pop this instance's id while it is still being built.
+    construction = threading.local()
+
+    def initializing_ids() -> list:
+        ids = getattr(construction, "ids", None)
+        if ids is None:
+            ids = construction.ids = []
+        return ids
 
     def storage_for(instance: Any) -> Dict[str, Any]:
         object_id = id(instance)
@@ -47,7 +56,7 @@ def harden_frozen_dataclass(cls: Type[_T]) -> Type[_T]:
                 raise AttributeError(field_name)
 
         def setter(self: Any, value: Any, field_name: str = field_name) -> None:
-            if id(self) in initializing_ids:
+            if id(self) in initializing_ids():
                 storage_for(self)[field_name] = value
                 return
             raise dataclasses.FrozenInstanceError("cannot assign to field " + repr(field_name))
@@ -56,11 +65,12 @@ def harden_frozen_dataclass(cls: Type[_T]) -> Type[_T]:
 
     @functools.wraps(original_init)
     def guarded_init(self: Any, *args: Any, **kwargs: Any) -> None:
-        initializing_ids.append(id(self))
+        ids = initializing_ids()
+        ids.append(id(self))
         try:
             original_init(self, *args, **kwargs)
         finally:
-            initializing_ids.pop()
+            ids.pop()
 
     def hardened_copy(self: Any) -> Any:
         return self

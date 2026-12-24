@@ -104,7 +104,7 @@ class CliSubprocessTests(unittest.TestCase):
     def test_version(self):
         result = run_cli('--version')
         self.assertEqual(result.returncode, 0)
-        self.assertIn(b'pygqlcage 1.0.0', result.stdout)
+        self.assertIn(b'pygqlcage 1.0.1', result.stdout)
 
     def test_preset_strict(self):
         result = run_cli('audit', '-', '--preset', 'strict', input_bytes=b'{ a { b { c { d { e { f } } } } } }')

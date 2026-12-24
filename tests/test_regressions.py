@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import dataclasses
+import sys
+import threading
 import time
 import unittest
 from unittest import mock
@@ -366,6 +368,48 @@ class RedTeamRegressionTests(unittest.TestCase):
         self.assertEqual(fragment.stats.duplicate_fields, 2)
         strict = audit_graphql("{ a { id } b { id } }", preset="strict")
         self.assertIn(ERROR["MAX_DUPLICATE_FIELDS"], codes(strict))
+
+    def test_concurrent_requests_do_not_break_report_construction(self):
+        errors = []
+
+        def work():
+            for _ in range(40):
+                try:
+                    if not audit_graphql_request(b'{"query":"{ viewer { id } }"}').safe:
+                        errors.append("unsafe")
+                except Exception as error:  # noqa: BLE001
+                    errors.append(repr(error))
+
+        interval = sys.getswitchinterval()
+        sys.setswitchinterval(1e-5)
+        try:
+            threads = [threading.Thread(target=work) for _ in range(8)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        finally:
+            sys.setswitchinterval(interval)
+        self.assertEqual(errors, [])
+
+    def test_operations_beyond_the_limit_are_not_expanded(self):
+        fields = " ".join("f%d" % index for index in range(500))
+        operations = " ".join("query q%d { ...F }" % index for index in range(100))
+        report = audit_graphql(operations + " fragment F on T { " + fields + " }")
+        self.assertIn(ERROR["MAX_OPERATIONS"], codes(report))
+        self.assertEqual(report.stats.expanded_fields, 500)
+
+    def test_executable_descriptions_from_the_2025_spec(self):
+        for query in (
+            '"Load me" query Q { a }',
+            '"""Load me""" query Q("the id" $id: ID) { a(id: $id) ...F } "part" fragment F on T { b }',
+        ):
+            with self.subTest(query=query):
+                report = audit_graphql(query)
+                self.assertTrue(report.safe, [finding.to_dict() for finding in report.findings])
+        for query in ('"x" { a }', '"x" "y" query Q { a }', '"x"', '"x" type T { a: Int }'):
+            with self.subTest(query=query):
+                self.assertFalse(audit_graphql(query).safe)
 
 
 if __name__ == '__main__':
