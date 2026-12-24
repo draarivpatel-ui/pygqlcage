@@ -39,7 +39,9 @@ class Lexer:
         for position, character in enumerate(self.text):
             codepoint = ord(character)
             if codepoint < 0x20 and character not in ("\t", "\n", "\r"):
-                line = self.text.count("\n", 0, position) + 1
+                # Count CRLF as one line break, just as _consume_character does.
+                line = 1 + self.text.count("\n", 0, position)
+                line += self.text.count("\r", 0, position) - self.text.count("\r\n", 0, position)
                 line_start = max(self.text.rfind("\n", 0, position), self.text.rfind("\r", 0, position))
                 column = position - line_start
                 raise self._error(
