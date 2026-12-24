@@ -8,7 +8,7 @@ from .model import GraphQLAuditReport, GraphQLFinding, GraphQLRequestAuditReport
 from .policy import PRESET_NAMES, GraphQLPolicy, get_preset
 from .request import audit_graphql_request, guard_graphql_request
 
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 PYGQLCAGE_VERSION = __version__
 
 __all__ = [

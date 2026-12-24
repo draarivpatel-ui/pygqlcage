@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2 - 2026-12-24
+
+- Corrected the README installation instructions for the published package.
+
 ## 1.0.1 - 2026-12-23
 
 - Requests can be audited from several threads at once without a raw `FrozenInstanceError`.
