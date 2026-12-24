@@ -21,6 +21,18 @@ def request_codes(report):
 
 
 class RegressionTests(GqlCageTestCase):
+    def test_control_character_location_across_line_endings(self):
+        for first in ('\n', '\r\n', '\r'):
+            for second in ('\n', '\r\n', '\r'):
+                with self.subTest(first=first, second=second):
+                    prefix = '{' + first + '  name' + second + '  '
+                    self.assertTrue(audit_graphql(prefix + '}').safe)
+                    report = audit_graphql(prefix + '\x01}')
+                    self.assertFalse(report.safe)
+                    finding = report.findings[0]
+                    self.assertEqual(finding.code, ERROR['MALFORMED_GRAPHQL'])
+                    self.assertEqual((finding.position, finding.line, finding.column), (len(prefix), 3, 3))
+
     def test_unicode_digit_is_not_a_graphql_number(self):
         report = audit_graphql('{ f(a: ١) }')
         self.assertFalse(report.safe)
