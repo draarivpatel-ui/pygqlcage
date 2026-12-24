@@ -72,6 +72,10 @@ class Parser:
                 selection_set = self._parse_selection_set()
                 definitions.append(OperationDefinition("query", None, (), (), selection_set, token.position))
                 continue
+            if token.kind == "STRING":
+                # September 2025 spec: an operation or fragment may be described.
+                self._advance()
+                token = self._peek()
             if token.kind == "NAME":
                 if token.value in _OPERATION_TYPES:
                     definitions.append(self._parse_operation_definition())
@@ -159,6 +163,8 @@ class Parser:
             raise self._unexpected("at least one variable definition")
         definitions = []
         while not self._is_punct(self._peek(), ")"):
+            if self._peek().kind == "STRING":
+                self._advance()
             dollar = self._expect_punct("$")
             name_token = self._expect_name()
             self._expect_punct(":")

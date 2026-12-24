@@ -103,7 +103,7 @@ class RepositoryHygieneTests(unittest.TestCase):
 
 class PackagingHygieneTests(unittest.TestCase):
     def test_pyproject_version(self):
-        self.assertIn('version = "1.0.0"', read_text(ROOT / 'pyproject.toml'))
+        self.assertIn('version = "1.0.1"', read_text(ROOT / 'pyproject.toml'))
 
     def test_pyproject_requires_python(self):
         self.assertIn('requires-python = ">=3.9"', read_text(ROOT / 'pyproject.toml'))
@@ -166,7 +166,7 @@ class SourceHygieneTests(unittest.TestCase):
     def test_runtime_imports_are_stdlib_or_local(self):
         allowed = {
             '__future__', 'argparse', 'collections', 'dataclasses', 'functools', 'json', 'math',
-            'os', 're', 'sys', 'types', 'typing', 'weakref',
+            'os', 're', 'sys', 'threading', 'types', 'typing', 'weakref',
         }
         offenders = []
         for path in sorted((ROOT / 'src' / 'pygqlcage').glob('*.py')):
@@ -187,9 +187,9 @@ class SourceHygieneTests(unittest.TestCase):
 
     def test_public_version_consistent(self):
         text = read_text(ROOT / 'src' / 'pygqlcage' / '__init__.py')
-        self.assertIn('__version__ = "1.0.0"', text)
+        self.assertIn('__version__ = "1.0.1"', text)
         cli = read_text(ROOT / 'src' / 'pygqlcage' / 'cli.py')
-        self.assertIn('pygqlcage 1.0.0', cli)
+        self.assertIn('pygqlcage 1.0.1', cli)
 
     def test_error_codes_use_project_prefix(self):
         text = read_text(ROOT / 'src' / 'pygqlcage' / 'errors.py')

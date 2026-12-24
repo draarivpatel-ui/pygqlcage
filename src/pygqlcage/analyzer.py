@@ -765,7 +765,9 @@ def _analyze_document(document: Document, policy: GraphQLPolicy) -> GraphQLAudit
     max_cost = 0
     max_duplicate_fields = 0
 
-    for operation in operations:
+    # Each operation can reach every fragment, so expanding all of them is
+    # quadratic. Beyond max_operations the document is already rejected.
+    for operation in operations[:policy.max_operations]:
         metrics = _scan_expansion(operation.selection_set, fragment_metrics.get, cap)
         metrics.field_counts, metrics.alias_counts = _operation_count_maps(
             operation,

@@ -77,7 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="pygqlcage",
         description="Audit GraphQL executable documents for denial-of-service and introspection risk.",
     )
-    parser.add_argument("--version", action="version", version="pygqlcage 1.0.0")
+    parser.add_argument("--version", action="version", version="pygqlcage 1.0.1")
     subparsers = parser.add_subparsers(dest="command", required=True)
     for command in ("audit", "validate", "metrics"):
         subparser = subparsers.add_parser(command, help=command + " a GraphQL document")

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 - 2026-12-23
+
+- Requests can be audited from several threads at once without a raw `FrozenInstanceError`.
+- Descriptions before operations, fragments and variables are accepted, as in the September 2025 GraphQL specification.
+- Operations beyond `max_operations` are no longer expanded, so rejecting such a document is fast. Its statistics cover the first `max_operations` operations.
+
 ## 1.0.0 - 2026-11-27
 
 Initial release.
