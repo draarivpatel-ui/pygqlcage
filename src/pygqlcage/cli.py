@@ -111,7 +111,11 @@ def _too_large_report(limit: int, actual: int) -> GraphQLAuditReport:
 
 def _read_source(path: str, max_bytes: int) -> Any:
     if path == "-":
-        return sys.stdin.buffer.read(max_bytes + 1)
+        try:
+            return sys.stdin.buffer.read(max_bytes + 1)
+        except (AttributeError, OSError, ValueError) as error:
+            # Python sets sys.stdin to None when the program starts with a closed standard input.
+            raise GqlCageError(ERROR["INVALID_INPUT"], "cannot read standard input") from error
     try:
         size = os.path.getsize(path)
     except OSError as error:

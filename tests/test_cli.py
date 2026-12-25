@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from pygqlcage.cli import main, neutralize_text
 
@@ -168,6 +169,22 @@ for _index, (_raw, _expected) in enumerate(_CONTROL_CASES):
 
 
 class CliDirectTests(unittest.TestCase):
+    def test_stdin_read_error_exit_two(self):
+        stderr = io.StringIO()
+        with patch("sys.stdin") as stdin, contextlib.redirect_stderr(stderr):
+            stdin.buffer.read.side_effect = OSError("input/output error")
+            self.assertEqual(main(["audit", "-"]), 2)
+        self.assertIn("cannot read standard input", stderr.getvalue())
+
+    def test_closed_stdin_exit_two(self):
+        for stdin in (None, io.TextIOWrapper(io.BytesIO())):
+            if stdin is not None:
+                stdin.close()
+            stderr = io.StringIO()
+            with patch("sys.stdin", stdin), contextlib.redirect_stderr(stderr):
+                self.assertEqual(main(["audit", "-"]), 2)
+            self.assertIn("cannot read standard input", stderr.getvalue())
+
     def test_neutralize_preserves_ascii_words(self):
         self.assertEqual(neutralize_text('plain ASCII text'), 'plain ASCII text')
 
