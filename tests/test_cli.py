@@ -176,6 +176,15 @@ class CliDirectTests(unittest.TestCase):
             self.assertEqual(main(["audit", "-"]), 2)
         self.assertIn("cannot read standard input", stderr.getvalue())
 
+    def test_closed_stdin_exit_two(self):
+        for stdin in (None, io.TextIOWrapper(io.BytesIO())):
+            if stdin is not None:
+                stdin.close()
+            stderr = io.StringIO()
+            with patch("sys.stdin", stdin), contextlib.redirect_stderr(stderr):
+                self.assertEqual(main(["audit", "-"]), 2)
+            self.assertIn("cannot read standard input", stderr.getvalue())
+
     def test_neutralize_preserves_ascii_words(self):
         self.assertEqual(neutralize_text('plain ASCII text'), 'plain ASCII text')
 
