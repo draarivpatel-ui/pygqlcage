@@ -6,7 +6,7 @@ import unittest
 
 from pygqlcage import audit_graphql
 from pygqlcage.errors import PYGQLCAGE_ERROR_CODES as ERROR
-from helpers import GqlCageTestCase, loose_options
+from helpers import GqlCageTestCase
 
 
 def nested_query(depth):
