@@ -5,7 +5,7 @@ import unittest
 
 from pygqlcage import audit_graphql
 from pygqlcage.errors import PYGQLCAGE_ERROR_CODES as ERROR
-from helpers import GqlCageTestCase, codes, loose_options
+from helpers import GqlCageTestCase, codes
 
 
 def aliased_login(count):
