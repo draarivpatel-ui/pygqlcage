@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3 - 2026-12-29
+
+- A control character is reported on the right line in a document with CR-only line breaks, as old Mac files have. Contributed by @KaranDev316 (#14).
+- The command line exits with code 2 and a clear message when standard input is closed or cannot be read. Before, it stopped with a traceback.
+
 ## 1.0.2 - 2026-12-24
 
 - Corrected the README installation instructions for the published package.
